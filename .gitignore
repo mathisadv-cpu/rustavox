@@ -1,0 +1,7 @@
+/target
+/node_modules
+src-tauri/gen/schemas
+*.key
+*.key.pub
+*.wav
+/apercu

@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Rustavox</title>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="barre" data-tauri-drag-region>
+  <svg class="logo" viewBox="0 0 1024 1024" aria-hidden="true"><defs><clipPath id="c"><rect width="1024" height="1024" rx="230"/></clipPath></defs><g clip-path="url(#c)"><rect width="1024" height="1024" fill="#8fd6bd"/><path d="M0 0H560C470 150 640 250 520 400S430 640 560 760 480 940 500 1024H0Z" fill="#d4622c"/><g stroke="#12312f" stroke-width="80" stroke-linecap="round"><path d="M212 476V548M332 380V644M452 556V700M452 330V410M572 262V762M692 392V632M812 470V554"/></g></g></svg>
+  <strong data-tauri-drag-region>Rustavox</strong>
+  <button id="maj" class="maj" hidden></button>
+  <span class="pousse" data-tauri-drag-region></span>
+  <button class="fen" id="reduire" aria-label="Réduire"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button>
+  <button class="fen" id="fermer" aria-label="Fermer"><svg viewBox="0 0 12 12"><path d="m2.5 2.5 7 7m0-7-7 7"/></svg></button>
+</header>
+
+<div class="app">
+  <aside>
+    <section class="micro">
+      <h1 id="modele">Recherche du micro…</h1>
+      <p id="type" class="doux"></p>
+      <label class="champ">Micro utilisé<select id="entree"></select></label>
+      <p id="conseil" class="doux petit"></p>
+    </section>
+
+    <section class="volume">
+      <label for="volume">Volume</label>
+      <output id="volume-val">100 %</output>
+      <input type="range" id="volume" min="0" max="200" step="1" list="reperes">
+      <div class="graduation" aria-hidden="true"><span>0</span><span>100</span><span>200</span></div>
+      <div class="vu" role="img" aria-label="Niveau de sortie"><i id="vu"></i></div>
+    </section>
+
+    <div class="actions">
+      <button id="couper" class="grand" aria-pressed="false">Couper le micro</button>
+      <button id="ecouter" class="second" aria-pressed="false">M'écouter au casque</button>
+    </div>
+
+    <section class="sortie" id="sortie"></section>
+  </aside>
+
+  <main>
+    <section class="scene">
+      <canvas id="spectre" role="img" aria-label="Spectre du micro : bruit retiré en rouille, voix nettoyée en vert"></canvas>
+      <div class="legende">
+        <span class="l-bruit">Retiré</span><span class="l-voix">Ce que les autres entendent</span>
+      </div>
+      <p class="retrait" aria-live="off"><b id="retrait">0 dB</b><span id="etat">En attente</span></p>
+      <div class="essai">
+        <button id="enregistrer" class="second">Enregistrer un essai (6 s)</button>
+        <button id="boucle" class="second" disabled>Réécouter en boucle</button>
+        <i class="avance"><b id="avance"></b></i>
+        <div class="bascule" role="group" aria-label="Comparer">
+          <button id="avant" aria-pressed="false">Avant</button><button id="apres" aria-pressed="true">Après</button>
+        </div>
+      </div>
+    </section>
+
+    <nav role="tablist" aria-label="Réglages">
+      <button role="tab" data-onglet="nettoyage" aria-selected="true">Nettoyage</button>
+      <button role="tab" data-onglet="timbre" aria-selected="false">Timbre</button>
+      <button role="tab" data-onglet="voix" aria-selected="false">Voix et autotune</button>
+      <button role="tab" data-onglet="profils" aria-selected="false">Profils</button>
+      <button role="tab" data-onglet="options" aria-selected="false">Options</button>
+    </nav>
+
+    <div class="pages">
+      <div class="page" id="p-nettoyage" role="tabpanel">
+        <div class="auto">
+          <div><h2>Réglage automatique</h2><p class="doux">Dix secondes : un silence, puis une phrase. Rustavox règle le coupe-bruit, le timbre et le seuil pour ta voix.</p></div>
+          <button id="calibrer" class="principal">Régler pour ma voix</button>
+        </div>
+        <div class="colonnes">
+          <div>
+            <h2>Anti-bruit</h2>
+            <div class="choix" data-choix="engine" role="radiogroup" aria-label="Moteur d'anti-bruit">
+              <button data-v="max"><b>Maximal</b><span>Clavier, ventilateur, rue, télé</span></button>
+              <button data-v="light"><b>Léger</b><span>20 ms de retard en moins</span></button>
+              <button data-v="off"><b>Aucun</b><span>Pièce déjà silencieuse</span></button>
+            </div>
+            <div data-reglage="strength" data-nom="Force" data-min="0" data-max="100" data-pas="1" data-unite="%"></div>
+            <div data-inter="extra_clean" data-nom="Traquer les petits résidus"></div>
+          </div>
+          <div>
+            <h2>Entre les phrases</h2>
+            <div data-inter="gate" data-nom="Silence total quand je ne parle pas"></div>
+            <div data-reglage="gate_threshold" data-nom="Seuil d'ouverture" data-min="-80" data-max="-20" data-pas="1" data-unite="dB" data-aide="Plus haut : ignore les voix lointaines. Trop haut : mange tes fins de phrase."></div>
+            <div class="seuil" aria-hidden="true"><i id="seuil-niveau"></i><b id="seuil-trait"></b></div>
+            <div data-reglage="gate_hold" data-nom="Maintien après la voix" data-min="50" data-max="1000" data-pas="10" data-unite="ms"></div>
+            <div data-reglage="low_cut" data-nom="Coupe-bas" data-min="0" data-max="300" data-pas="5" data-unite="Hz" data-aide="Retire les chocs sur le bureau et les grondements."></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="page" id="p-timbre" role="tabpanel" hidden>
+        <div class="colonnes">
+          <div>
+            <h2>Égaliseur</h2>
+            <div data-reglage="bass" data-nom="Corps" data-min="-12" data-max="12" data-pas="0.5" data-unite="dB"></div>
+            <div data-reglage="mud" data-nom="Effet boîte" data-min="-12" data-max="12" data-pas="0.5" data-unite="dB" data-aide="Baisse-le si la voix sonne étouffée ou enfermée."></div>
+            <div data-reglage="mid" data-nom="Médiums" data-min="-12" data-max="12" data-pas="0.5" data-unite="dB"></div>
+            <div data-reglage="presence" data-nom="Présence" data-min="-12" data-max="12" data-pas="0.5" data-unite="dB" data-aide="Rend les mots plus faciles à comprendre."></div>
+            <div data-reglage="air" data-nom="Air" data-min="-12" data-max="12" data-pas="0.5" data-unite="dB"></div>
+          </div>
+          <div>
+            <h2>Amélioration</h2>
+            <div data-inter="auto_level" data-nom="Niveau constant, près ou loin du micro"></div>
+            <div data-reglage="clarity" data-nom="Netteté" data-min="0" data-max="100" data-pas="1" data-unite="%"></div>
+            <div data-reglage="compress" data-nom="Densité" data-min="0" data-max="100" data-pas="1" data-unite="%" data-aide="Rapproche chuchotements et cris."></div>
+            <div data-reglage="warmth" data-nom="Chaleur" data-min="0" data-max="100" data-pas="1" data-unite="%"></div>
+            <div data-reglage="deess" data-nom="Adoucir les « s »" data-min="0" data-max="100" data-pas="1" data-unite="%"></div>
+            <button id="conseilles" class="second">Réglages conseillés pour ce micro</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="page" id="p-voix" role="tabpanel" hidden>
+        <div id="voix"></div>
+        <h2>Ajuster cette voix</h2>
+        <div class="colonnes">
+          <div>
+            <div data-inter="fx.autotune" data-nom="Autotune"></div>
+            <div class="piano" id="piano" role="radiogroup" aria-label="Tonalité"></div>
+            <label class="champ">Gamme<select id="gamme">
+              <option value="chromatic">Toutes les notes</option><option value="major">Majeure</option><option value="minor">Mineure</option><option value="pentatonic">Pentatonique</option><option value="blues">Blues</option>
+            </select></label>
+            <div data-reglage="fx.tune_speed" data-nom="Dureté" data-min="0" data-max="100" data-pas="1" data-unite="%" data-aide="À 100 %, la note claque d'un coup."></div>
+            <div data-reglage="fx.pitch" data-nom="Hauteur" data-min="-24" data-max="24" data-pas="0.5" data-unite="demi-tons"></div>
+            <div data-reglage="fx.formant" data-nom="Taille du personnage" data-min="-12" data-max="12" data-pas="0.5" data-unite="" data-aide="Négatif : plus grand. Positif : plus petit."></div>
+            <div data-reglage="fx.robot" data-nom="Note fixe de robot" data-min="0" data-max="300" data-pas="5" data-unite="Hz"></div>
+          </div>
+          <div>
+            <div data-reglage="fx.harmony1" data-nom="Deuxième voix" data-min="-24" data-max="24" data-pas="1" data-unite="demi-tons"></div>
+            <div data-reglage="fx.harmony2" data-nom="Troisième voix" data-min="-24" data-max="24" data-pas="1" data-unite="demi-tons"></div>
+            <div data-reglage="fx.harmony_mix" data-nom="Volume des voix ajoutées" data-min="0" data-max="100" data-pas="1" data-unite="%"></div>
+            <div data-reglage="fx.vibrato" data-nom="Tremblement" data-min="0" data-max="100" data-pas="1" data-unite="%"></div>
+            <div data-reglage="fx.drive" data-nom="Saturation" data-min="0" data-max="100" data-pas="1" data-unite="%"></div>
+            <div data-reglage="fx.radio" data-nom="Radio" data-min="0" data-max="100" data-pas="1" data-unite="%"></div>
+            <div data-reglage="fx.muffle" data-nom="Étouffer" data-min="0" data-max="100" data-pas="1" data-unite="%"></div>
+            <div data-reglage="fx.echo" data-nom="Écho" data-min="0" data-max="100" data-pas="1" data-unite="%"></div>
+            <div data-reglage="fx.reverb" data-nom="Réverbération" data-min="0" data-max="100" data-pas="1" data-unite="%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="page" id="p-profils" role="tabpanel" hidden>
+        <h2>Tes profils</h2>
+        <p class="doux">Un profil garde tous les réglages : nettoyage, timbre, voix et volume.</p>
+        <form id="nouveau-profil" class="ligne"><label class="champ">Nom du profil<input id="nom-profil" maxlength="40" placeholder="Soirée Discord" required></label><button class="principal">Enregistrer les réglages actuels</button></form>
+        <ul id="profils"></ul>
+      </div>
+
+      <div class="page" id="p-options" role="tabpanel" hidden>
+        <div class="colonnes">
+          <div>
+            <h2>Windows</h2>
+            <div data-option="take_default" data-nom="Micro par défaut de Windows" data-aide="Les jeux sans choix de micro utiliseront Rustavox. Ton micro habituel est rétabli quand tu quittes."></div>
+            <div data-option="autostart" data-nom="Lancer avec Windows" data-aide="Rustavox démarre près de l'horloge, sans ouvrir de fenêtre."></div>
+            <div data-option="keep_running" data-nom="Continuer quand je ferme la fenêtre"></div>
+            <h2>Raccourcis</h2>
+            <label class="champ">Couper ou rouvrir le micro<input id="rac-mute" class="raccourci" readonly placeholder="Clique puis tape les touches"></label>
+            <label class="champ">Activer ou retirer la voix<input id="rac-fx" class="raccourci" readonly placeholder="Clique puis tape les touches"></label>
+          </div>
+          <div>
+            <h2>Audio</h2>
+            <label class="champ">Câble virtuel<select id="cable"></select></label>
+            <label class="champ">Casque pour m'écouter<select id="casque"></select></label>
+            <div data-io="raw" data-nom="Ignorer les effets de Windows" data-aide="Évite qu'un autre logiciel traite la voix avant Rustavox."></div>
+            <p id="diagnostic" class="doux petit"></p>
+            <h2>Mises à jour</h2>
+            <div data-option="auto_update" data-nom="Mise à jour automatique" data-aide="Installée au lancement de Rustavox, jamais pendant que tu joues."></div>
+            <p class="ligne"><span id="version" class="doux"></span><button id="chercher-maj" class="second">Vérifier maintenant</button></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<dialog id="calibrage">
+  <h2 id="cal-titre"></h2>
+  <p id="cal-texte"></p>
+  <i class="avance"><b id="cal-avance"></b></i>
+  <div class="ligne"><button id="cal-fermer" class="second">Annuler</button></div>
+</dialog>
+<div id="annonce" role="status"></div>
+</body>
+</html>
