@@ -277,6 +277,10 @@ async function demarrer() {
   $('#enregistrer').onclick = () => invoke('take', { action: mode === 1 ? 'stop' : 'record' });
   $('#boucle').onclick = () => invoke('take', { action: mode === 2 ? 'stop' : 'play' });
   $('#conseilles').onclick = () => invoke('mic_preset').then(() => annoncer('Réglages conseillés appliqués'));
+  $('#neutre').onclick = () => {
+    for (const k of ['bass', 'mud', 'mid', 'presence', 'air', 'clarity', 'compress', 'warmth', 'deess']) P[k] = 0;
+    P.auto_level = false; envoyer(); peindre(); annoncer('Timbre remis à zéro : ta voix sans coloration');
+  };
   $('#entree').onchange = (e) => { E.config.io.input = e.target.value || null; envoyerIo(); };
   $('#cable').onchange = (e) => { E.config.io.output = e.target.value || null; envoyerIo(); };
   $('#casque').onchange = (e) => { E.config.io.monitor = e.target.value || null; envoyerIo(); };
